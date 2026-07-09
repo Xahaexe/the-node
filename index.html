@@ -563,6 +563,23 @@
   <footer>XAHA.EXE — a project of the void, for the nodes still listening</footer>
 </div>
 
+<!-- ===== FIREBASE ===== -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  // PEGA AQUÍ tu firebaseConfig (Project settings → Your apps → bloque de código)
+  const firebaseConfig = {
+    apiKey: "AIzaSyB1B0WNzStf7_MBIWau0mAn2gLooqMTrFQ",
+    authDomain: "xaha-node.firebaseapp.com",
+    projectId: "xaha-node",
+    storageBucket: "xaha-node.firebasestorage.app",
+    messagingSenderId: "429333653584",
+    appId: "1:429333653584:web:b99432910566398cbe4955"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+</script>
+
 <script>
   // ---- Connect flow ----
   const connectBtn = document.getElementById('connectBtn');
@@ -661,66 +678,59 @@
       }
     });
   });
-  // ---- The Wall (persisted, shared across visitors) ----
+  // ---- The Wall (persisted in Firestore, shared across all visitors) ----
   const noteInput = document.getElementById('noteInput');
   const noteBtn = document.getElementById('noteBtn');
   const wallGrid = document.getElementById('wallGrid');
-  const WALL_KEY = 'wall-notes';
+  const notesRef = db.collection('notes');
 
-  const seedNotes = [
-    { text: '"static bloom" got me through a bad week. thank you for making it.', time: '03:41' },
-    { text: "i don't know if this reaches you but i hope you're doing okay", time: '21:07' },
-    { text: 'the slate glitch on the homepage is my favorite detail. someone noticed.', time: '09:52' }
-  ];
-
-  function timeNow(){
-    const d = new Date();
+  function timeFromDate(d){
     return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
   }
 
-  function renderNote(n, prepend){
+  function renderNote(text, time){
     const note = document.createElement('div');
     note.className = 'note';
-    note.appendChild(document.createTextNode(n.text));
+    note.appendChild(document.createTextNode(text));
     const meta = document.createElement('span');
     meta.className = 'note-meta';
-    meta.textContent = 'node · ' + n.time;
+    meta.textContent = 'node · ' + time;
     note.appendChild(meta);
-    if (prepend) wallGrid.prepend(note); else wallGrid.appendChild(note);
+    wallGrid.appendChild(note);
   }
 
-  async function loadNotes(){
-    try{
-      const result = await window.storage.get(WALL_KEY, true);
-      const notes = result ? JSON.parse(result.value) : seedNotes;
-      wallGrid.innerHTML = '';
-      notes.forEach(n => renderNote(n, false));
-      if (!result){
-        await window.storage.set(WALL_KEY, JSON.stringify(seedNotes), true);
-      }
-    }catch(err){
-      console.error('wall load error', err);
-      wallGrid.innerHTML = '';
-      seedNotes.forEach(n => renderNote(n, false));
+  // real-time listener: renders existing notes on load AND live-updates
+  // when anyone (including other visitors) leaves a new one.
+  notesRef.orderBy('createdAt', 'desc').limit(100).onSnapshot((snapshot) => {
+    wallGrid.innerHTML = '';
+    if (snapshot.empty){
+      // fallback seed notes only shown if the collection is genuinely empty
+      renderNote('"static bloom" got me through a bad week. thank you for making it.', '03:41');
+      renderNote("i don't know if this reaches you but i hope you're doing okay", '21:07');
+      renderNote('the slate glitch on the homepage is my favorite detail. someone noticed.', '09:52');
+      return;
     }
-  }
+    snapshot.forEach((doc) => {
+      const d = doc.data();
+      const t = d.createdAt ? d.createdAt.toDate() : new Date();
+      renderNote(d.text, timeFromDate(t));
+    });
+  }, (err) => {
+    console.error('wall listen error', err);
+  });
 
   async function leaveNote(){
     const val = noteInput.value.trim();
     if (!val) return;
     noteBtn.disabled = true;
-    const entry = { text: val, time: timeNow() };
     try{
-      const result = await window.storage.get(WALL_KEY, true);
-      const notes = result ? JSON.parse(result.value) : [];
-      notes.unshift(entry);
-      await window.storage.set(WALL_KEY, JSON.stringify(notes), true);
-      renderNote(entry, true);
+      await notesRef.add({
+        text: val,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
       noteInput.value = '';
     }catch(err){
       console.error('wall save error', err);
-      renderNote(entry, true);
-      noteInput.value = '';
     }finally{
       noteBtn.disabled = false;
     }
@@ -728,8 +738,6 @@
 
   noteBtn.addEventListener('click', leaveNote);
   noteInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') leaveNote(); });
-
-  loadNotes();
 </script>
 
 </body>
