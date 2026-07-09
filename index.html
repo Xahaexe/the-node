@@ -661,33 +661,75 @@
       }
     });
   });
-  // ---- The Wall ----
+  // ---- The Wall (persisted, shared across visitors) ----
   const noteInput = document.getElementById('noteInput');
   const noteBtn = document.getElementById('noteBtn');
   const wallGrid = document.getElementById('wallGrid');
+  const WALL_KEY = 'wall-notes';
+
+  const seedNotes = [
+    { text: '"static bloom" got me through a bad week. thank you for making it.', time: '03:41' },
+    { text: "i don't know if this reaches you but i hope you're doing okay", time: '21:07' },
+    { text: 'the slate glitch on the homepage is my favorite detail. someone noticed.', time: '09:52' }
+  ];
 
   function timeNow(){
     const d = new Date();
     return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
   }
 
-  function leaveNote(){
-    const val = noteInput.value.trim();
-    if (!val) return;
+  function renderNote(n, prepend){
     const note = document.createElement('div');
     note.className = 'note';
-    const textNode = document.createTextNode(val);
-    note.appendChild(textNode);
+    note.appendChild(document.createTextNode(n.text));
     const meta = document.createElement('span');
     meta.className = 'note-meta';
-    meta.textContent = 'node · ' + timeNow();
+    meta.textContent = 'node · ' + n.time;
     note.appendChild(meta);
-    wallGrid.prepend(note);
-    noteInput.value = '';
+    if (prepend) wallGrid.prepend(note); else wallGrid.appendChild(note);
+  }
+
+  async function loadNotes(){
+    try{
+      const result = await window.storage.get(WALL_KEY, true);
+      const notes = result ? JSON.parse(result.value) : seedNotes;
+      wallGrid.innerHTML = '';
+      notes.forEach(n => renderNote(n, false));
+      if (!result){
+        await window.storage.set(WALL_KEY, JSON.stringify(seedNotes), true);
+      }
+    }catch(err){
+      console.error('wall load error', err);
+      wallGrid.innerHTML = '';
+      seedNotes.forEach(n => renderNote(n, false));
+    }
+  }
+
+  async function leaveNote(){
+    const val = noteInput.value.trim();
+    if (!val) return;
+    noteBtn.disabled = true;
+    const entry = { text: val, time: timeNow() };
+    try{
+      const result = await window.storage.get(WALL_KEY, true);
+      const notes = result ? JSON.parse(result.value) : [];
+      notes.unshift(entry);
+      await window.storage.set(WALL_KEY, JSON.stringify(notes), true);
+      renderNote(entry, true);
+      noteInput.value = '';
+    }catch(err){
+      console.error('wall save error', err);
+      renderNote(entry, true);
+      noteInput.value = '';
+    }finally{
+      noteBtn.disabled = false;
+    }
   }
 
   noteBtn.addEventListener('click', leaveNote);
   noteInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') leaveNote(); });
+
+  loadNotes();
 </script>
 
 </body>
