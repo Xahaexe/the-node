@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>THE NODE — Xaha.exe</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Fraunces:ital,wght@1,300;1,400&display=swap');
+
+  :root{
+    --bg:#000000;
+    --metal:#5A5D5F;
+    --metal-light:#9BA0A3;
+    --static:#F5F6F7;
+    --glass:#8FE3FF;
+    --corrupt:#FF2E4D;
+    --line: rgba(245,246,247,0.10);
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  html,body{
+    background:var(--bg);
+    color:var(--static);
+    font-family:'JetBrains Mono', monospace;
+    overflow-x:hidden;
+    min-height:100vh;
+  }
+
+  /* faint tron-style grid field */
+  html::after{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(143,227,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(143,227,255,0.05) 1px, transparent 1px);
+    background-size: 42px 42px;
+    pointer-events:none;
+    z-index:1;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 20%, black 0%, transparent 75%);
+  }
+
+  /* scanline overlay */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.02) 0px,
+      rgba(255,255,255,0.02) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events:none;
+    z-index:50;
+    mix-blend-mode:overlay;
+  }
+
+  /* ===== BOOT SEQUENCE ===== */
+  #boot{
+    position:fixed; inset:0;
+    background:var(--bg);
+    z-index:100;
+    display:flex; align-items:center; justify-content:center;
+    flex-direction:column;
+    gap:10px;
+    font-size:13px;
+    letter-spacing:0.05em;
+    color:var(--glass);
+    animation: bootOut 0.6s ease forwards;
+    animation-delay: 2.6s;
+  }
+  #boot .line{ opacity:0; }
+  #boot .line:nth-child(1){ animation: fadeIn 0.3s forwards 0.1s; }
+  #boot .line:nth-child(2){ animation: fadeIn 0.3s forwards 0.7s; }
+  #boot .line:nth-child(3){ animation: fadeIn 0.3s forwards 1.3s; }
+  #boot .line:nth-child(4){ animation: fadeIn 0.3s forwards 1.9s; color:var(--static); }
+
+  @keyframes fadeIn{ to{opacity:1;} }
+  @keyframes bootOut{ to{opacity:0; visibility:hidden;} }
+
+  /* ===== MAIN ===== */
+  #main{
+    max-width:820px;
+    margin:0 auto;
+    padding:110px 24px 140px;
+    opacity:0;
+    position:relative;
+    z-index:2;
+    animation: fadeIn 0.8s forwards 2.9s;
+  }
+
+  .eyebrow{
+    font-size:11px;
+    letter-spacing:0.25em;
+    color:var(--metal-light);
+    text-transform:uppercase;
+    margin-bottom:28px;
+  }
+  .eyebrow span{ color:var(--corrupt); }
+
+  /* THE SLATE */
+  .slate{
+    position:relative;
+    background:
+      linear-gradient(155deg, #1a1b1c 0%, #060606 40%, #121313 60%, #08080818 100%),
+      repeating-linear-gradient(100deg, rgba(143,227,255,0.025) 0px, transparent 2px, transparent 6px);
+    border:1px solid rgba(143,227,255,0.12);
+    border-radius:2px;
+    padding:56px 40px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 40px 80px -30px rgba(0,0,0,0.9);
+    cursor:pointer;
+    transition: box-shadow 0.4s ease, transform 0.4s ease;
+  }
+  .slate:hover{
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 40px 90px -25px rgba(0,0,0,0.95), 0 0 30px -4px rgba(143,227,255,0.35), 0 0 0 1px rgba(143,227,255,0.4);
+    transform: translateY(-2px);
+  }
+
+  .serial{
+    font-size:clamp(28px, 6vw, 44px);
+    letter-spacing:0.06em;
+    font-weight:500;
+    color:var(--static);
+    text-align:center;
+    position:relative;
+    text-shadow: 0 0 18px rgba(245,246,247,0.25);
+  }
+  .serial .digit-glitch{
+    display:inline-block;
+    animation: glitchDigit 6s infinite;
+  }
+  @keyframes glitchDigit{
+    0%, 92%, 100% { color:var(--static); transform:translateX(0); }
+    93% { color:var(--corrupt); transform:translateX(-1px); }
+    94% { color:var(--static); transform:translateX(1px); }
+    95% { color:var(--corrupt); transform:translateX(0); }
+  }
+
+  .designation{
+    text-align:center;
+    font-size:11px;
+    letter-spacing:0.3em;
+    color:var(--metal-light);
+    margin-top:14px;
+    text-transform:uppercase;
+  }
+
+  .title-block{
+    margin-top:64px;
+    text-align:center;
+  }
+  .title-block h1{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-weight:300;
+    font-size:clamp(32px, 5vw, 48px);
+    color:var(--static);
+    letter-spacing:0.01em;
+    text-shadow: 0 0 24px rgba(245,246,247,0.15);
+  }
+  .title-block p{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:16px;
+    color:var(--metal-light);
+    max-width:440px;
+    margin:18px auto 0;
+    line-height:1.6;
+  }
+
+  /* CONNECT BUTTON */
+  .connect{
+    display:block;
+    margin:52px auto 0;
+    background:transparent;
+    border:1px solid var(--glass);
+    color:var(--glass);
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.2em;
+    text-transform:uppercase;
+    padding:16px 36px;
+    cursor:pointer;
+    transition: all 0.3s ease;
+  }
+  .connect:hover{
+    background:var(--glass);
+    color:var(--bg);
+    box-shadow: 0 0 24px -2px rgba(143,227,255,0.5);
+  }
+  .connect:disabled{
+    text-shadow: 0 0 12px rgba(143,227,255,0.5);
+  }
+  .connect:focus-visible{
+    outline:2px solid var(--corrupt);
+    outline-offset:3px;
+  }
+
+  /* STATUS ROW */
+  .status-row{
+    display:flex;
+    justify-content:space-between;
+    margin-top:18px;
+    font-size:10px;
+    letter-spacing:0.1em;
+    color:var(--metal-light);
+  }
+  .status-row .dot{
+    display:inline-block;
+    width:6px;height:6px;
+    border-radius:50%;
+    background:var(--glass);
+    box-shadow: 0 0 8px 1px rgba(143,227,255,0.6);
+    margin-right:6px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse{ 50%{ opacity:0.3; } }
+
+  /* ARCHIVE */
+  .archive{
+    margin-top:130px;
+    border-top:1px solid var(--line);
+  }
+  .archive-head{
+    display:flex;
+    justify-content:space-between;
+    padding:24px 0 18px;
+    font-size:11px;
+    letter-spacing:0.2em;
+    color:var(--metal-light);
+    text-transform:uppercase;
+  }
+
+  .log{
+    display:grid;
+    grid-template-columns: 90px 1fr auto;
+    gap:18px;
+    align-items:baseline;
+    padding:20px 0;
+    border-top:1px solid var(--line);
+    transition: background 0.25s ease;
+  }
+  .log:hover{ background:rgba(255,255,255,0.02); }
+  .log:hover .log-title{ color:var(--glass); }
+
+  .log-id{ color:var(--metal-light); font-size:13px; }
+  .log-title{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:17px;
+    color:var(--static);
+    transition:color 0.25s ease;
+  }
+  .log-status{
+    font-size:10px;
+    letter-spacing:0.1em;
+    color:var(--metal-light);
+    text-transform:uppercase;
+    text-align:right;
+    white-space:nowrap;
+  }
+  .log-status.corrupt{ color:var(--corrupt); }
+
+  footer{
+    margin-top:100px;
+    text-align:center;
+    font-size:10px;
+    letter-spacing:0.15em;
+    color:var(--metal);
+  }
+
+  /* ===== TRANSMIT PANEL ===== */
+  .transmit-panel{
+    max-height:0;
+    overflow:hidden;
+    opacity:0;
+    transition: max-height 0.6s ease, opacity 0.5s ease, margin 0.6s ease;
+    margin-top:0;
+  }
+  .transmit-panel.open{
+    max-height:600px;
+    opacity:1;
+    margin-top:56px;
+  }
+
+  .transmit-label{
+    font-size:11px;
+    letter-spacing:0.2em;
+    color:var(--metal-light);
+    text-transform:uppercase;
+    margin-bottom:16px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .transmit-label .live-dot{
+    width:6px;height:6px;border-radius:50%;
+    background:var(--corrupt);
+    animation:pulse 1.4s infinite;
+  }
+
+  .feed{
+    border:1px solid var(--line);
+    background:rgba(255,255,255,0.015);
+    padding:18px;
+    height:180px;
+    overflow-y:auto;
+    font-size:13px;
+    line-height:1.7;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .feed-entry .who{ color:var(--metal-light); font-size:10px; letter-spacing:0.1em; }
+  .feed-entry .body{ color:var(--static); }
+  .feed-entry.system .body{ color:var(--glass); font-family:'Fraunces', serif; font-style:italic; }
+
+  .transmit-input-row{
+    display:flex;
+    gap:10px;
+    margin-top:14px;
+  }
+  .transmit-input-row input{
+    flex:1;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--static);
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    padding:14px 16px;
+  }
+  .transmit-input-row input:focus{
+    outline:none;
+    border-color:var(--glass);
+  }
+  .transmit-input-row input::placeholder{ color:var(--metal); }
+
+  .send-btn{
+    background:transparent;
+    border:1px solid var(--glass);
+    color:var(--glass);
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.15em;
+    text-transform:uppercase;
+    padding:0 22px;
+    cursor:pointer;
+    transition: all 0.25s ease;
+  }
+  .send-btn:hover{ background:var(--glass); color:var(--bg); }
+  .send-btn:disabled{ opacity:0.3; cursor:default; }
+
+  /* ARCHIVE expand */
+  .log{ cursor:pointer; }
+  .log-detail{
+    grid-column: 1 / -1;
+    max-height:0;
+    overflow:hidden;
+    opacity:0;
+    transition: max-height 0.4s ease, opacity 0.3s ease, padding 0.4s ease;
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:14px;
+    color:var(--metal-light);
+    line-height:1.6;
+  }
+  .log.expanded .log-detail{
+    max-height:120px;
+    opacity:1;
+    padding-top:14px;
+  }
+  .log.expanded .log-title{ color:var(--glass); }
+  .log-chevron{
+    font-size:10px;
+    color:var(--metal);
+    transition: transform 0.3s ease;
+    margin-left:8px;
+  }
+  .log.expanded .log-chevron{ transform:rotate(90deg); color:var(--glass); }
+
+  /* ---- Data stream readout ---- */
+  .data-stream{
+    max-height:0;
+    overflow:hidden;
+    opacity:0;
+    transition: max-height 0.5s ease, opacity 0.4s ease, margin 0.5s ease;
+    font-size:10px;
+    letter-spacing:0.05em;
+    color:var(--glass);
+    text-shadow: 0 0 8px rgba(143,227,255,0.4);
+    line-height:1.8;
+    white-space:pre;
+  }
+  .data-stream.on{
+    max-height:60px;
+    opacity:0.55;
+    margin-top:14px;
+  }
+
+  /* ---- The Wall ---- */
+  .wall{
+    margin-top:130px;
+    border-top:1px solid var(--line);
+    padding-top:24px;
+  }
+  .wall-head{
+    font-size:11px;
+    letter-spacing:0.2em;
+    color:var(--metal-light);
+    text-transform:uppercase;
+    margin-bottom:8px;
+  }
+  .wall-sub{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:15px;
+    color:var(--metal-light);
+    margin-bottom:32px;
+  }
+
+  .wall-form{
+    display:flex;
+    gap:10px;
+    margin-bottom:36px;
+  }
+  .wall-form input[type="text"]{
+    flex:1;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--static);
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    padding:14px 16px;
+  }
+  .wall-form input[type="text"]:focus{ outline:none; border-color:var(--glass); }
+  .wall-form input::placeholder{ color:var(--metal); }
+
+  .wall-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap:14px;
+  }
+  .note{
+    border:1px solid var(--line);
+    background: linear-gradient(160deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    padding:18px 16px;
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:14px;
+    color:var(--static);
+    line-height:1.55;
+    position:relative;
+    animation: noteIn 0.5s ease;
+  }
+  @keyframes noteIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:translateY(0); } }
+  .note .note-meta{
+    display:block;
+    margin-top:12px;
+    font-family:'JetBrains Mono', monospace;
+    font-style:normal;
+    font-size:9px;
+    letter-spacing:0.1em;
+    color:var(--metal-light);
+    text-transform:uppercase;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+    #boot{ display:none; }
+    #main{ opacity:1; }
+  }
+</style>
+</head>
+<body>
+
+<div id="boot">
+  <div class="line">ESTABLISHING CONNECTION...</div>
+  <div class="line">LOCATING NODE...</div>
+  <div class="line">SIGNAL FOUND.</div>
+  <div class="line">STANDBY.</div>
+</div>
+
+<div id="main">
+  <div class="eyebrow">status: <span>listening</span></div>
+
+  <div class="slate" tabindex="0" role="button" aria-label="Connect to the node">
+    <div class="serial">X<span class="digit-glitch">A</span>H-0<span class="digit-glitch">7</span>7-Ø<span class="digit-glitch">1</span></div>
+    <div class="designation">registered entity · unresolved</div>
+  </div>
+
+  <div class="title-block">
+    <h1>the node</h1>
+    <p>everything sent here is a transmission. there is no promise it reaches anyone. connect anyway.</p>
+  </div>
+
+  <button class="connect" id="connectBtn">connect to the node</button>
+  <div class="status-row">
+    <span><span class="dot"></span>nodes active: <span id="nodeCount">1,204</span></span>
+    <span>last transmission: <span id="lastTx">04:12 GMT-6</span></span>
+  </div>
+  <div class="data-stream" id="dataStream"></div>
+
+  <div class="transmit-panel" id="transmitPanel">
+    <div class="transmit-label"><span class="live-dot"></span>open channel — unresolved</div>
+    <div class="feed" id="feed">
+      <div class="feed-entry system">
+        <div class="who">node · 00:00</div>
+        <div class="body">connection established. this channel does not promise a reply. transmit anyway.</div>
+      </div>
+    </div>
+    <div class="transmit-input-row">
+      <input type="text" id="txInput" placeholder="type your transmission..." maxlength="180">
+      <button class="send-btn" id="sendBtn">send</button>
+    </div>
+  </div>
+
+  <div class="archive">
+    <div class="archive-head">
+      <span>archive</span>
+      <span>status</span>
+    </div>
+
+    <div class="log" data-detail="signal degraded mid-transmission. fragments recovered, sequence incomplete. listen for what's missing.">
+      <span class="log-id">SIGNAL_004</span>
+      <span class="log-title">packet loss<span class="log-chevron">▸</span></span>
+      <span class="log-status corrupt">degraded</span>
+      <div class="log-detail"></div>
+    </div>
+    <div class="log" data-detail="a confession sent without expecting an answer. the silence after was part of the recording.">
+      <span class="log-id">SIGNAL_003</span>
+      <span class="log-title">nothing left unsaid<span class="log-chevron">▸</span></span>
+      <span class="log-status">received</span>
+      <div class="log-detail"></div>
+    </div>
+    <div class="log" data-detail="the moment noise stops being interference and becomes the melody itself.">
+      <span class="log-id">SIGNAL_002</span>
+      <span class="log-title">static bloom<span class="log-chevron">▸</span></span>
+      <span class="log-status">received</span>
+      <div class="log-detail"></div>
+    </div>
+    <div class="log" data-detail="the first thing sent into the void. no one was listening yet. it was sent anyway.">
+      <span class="log-id">SIGNAL_001</span>
+      <span class="log-title">first contact<span class="log-chevron">▸</span></span>
+      <span class="log-status">archived</span>
+      <div class="log-detail"></div>
+    </div>
+  </div>
+
+  <div class="wall">
+    <div class="wall-head">the wall</div>
+    <div class="wall-sub">leave something here. it stays, even if she never replies.</div>
+    <div class="wall-form">
+      <input type="text" id="noteInput" placeholder="leave a note on the wall..." maxlength="200">
+      <button class="send-btn" id="noteBtn">leave it</button>
+    </div>
+    <div class="wall-grid" id="wallGrid">
+      <div class="note">"static bloom" got me through a bad week. thank you for making it.<span class="note-meta">node · 03:41</span></div>
+      <div class="note">i don't know if this reaches you but i hope you're doing okay<span class="note-meta">node · 21:07</span></div>
+      <div class="note">the slate glitch on the homepage is my favorite detail. someone noticed.<span class="note-meta">node · 09:52</span></div>
+    </div>
+  </div>
+
+  <footer>XAHA.EXE — a project of the void, for the nodes still listening</footer>
+</div>
+
+<script>
+  // ---- Connect flow ----
+  const connectBtn = document.getElementById('connectBtn');
+  const transmitPanel = document.getElementById('transmitPanel');
+  const nodeCount = document.getElementById('nodeCount');
+  const dataStream = document.getElementById('dataStream');
+  let connected = false;
+  let streamTimer = null;
+
+  connectBtn.addEventListener('click', () => {
+    if (connected) return;
+    connectBtn.disabled = true;
+    connectBtn.textContent = 'authenticating...';
+    let dots = 0;
+    const dotTimer = setInterval(() => {
+      dots = (dots + 1) % 4;
+      connectBtn.textContent = 'authenticating' + '.'.repeat(dots || 1);
+    }, 300);
+
+    setTimeout(() => {
+      clearInterval(dotTimer);
+      connectBtn.textContent = 'connected ●';
+      connectBtn.disabled = false;
+      connected = true;
+      transmitPanel.classList.add('open');
+      let count = 1204 + Math.floor(Math.random()*3)+1;
+      nodeCount.textContent = count.toLocaleString();
+      transmitPanel.scrollIntoView({behavior:'smooth', block:'center'});
+
+      // start the data stream readout
+      dataStream.classList.add('on');
+      streamTimer = setInterval(() => {
+        const chars = '0123456789ABCDEF';
+        let rows = [];
+        for (let r = 0; r < 3; r++){
+          let row = '';
+          for (let i = 0; i < 48; i++){ row += chars[Math.floor(Math.random()*chars.length)]; }
+          rows.push(row);
+        }
+        dataStream.textContent = rows.join('\n');
+      }, 140);
+    }, 1400);
+  });
+
+  // ---- Transmit feed ----
+  const feed = document.getElementById('feed');
+  const txInput = document.getElementById('txInput');
+  const sendBtn = document.getElementById('sendBtn');
+
+  const responses = [
+    "signal received. status: archived.",
+    "transmission logged. no promise it reaches her.",
+    "received. filed under: still listening.",
+    "message intercepted. the void takes note of everything.",
+    "connection unstable, but this part came through."
+  ];
+
+  function timestamp(){
+    const d = new Date();
+    return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+  }
+
+  function addEntry(text, isSystem){
+    const entry = document.createElement('div');
+    entry.className = 'feed-entry' + (isSystem ? ' system' : '');
+    entry.innerHTML = '<div class="who">' + (isSystem ? 'node' : 'you') + ' · ' + timestamp() + '</div><div class="body"></div>';
+    entry.querySelector('.body').textContent = text;
+    feed.appendChild(entry);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function transmit(){
+    const val = txInput.value.trim();
+    if (!val) return;
+    addEntry(val, false);
+    txInput.value = '';
+    sendBtn.disabled = true;
+    setTimeout(() => {
+      addEntry(responses[Math.floor(Math.random()*responses.length)], true);
+      document.getElementById('lastTx').textContent = timestamp() + ' GMT-6';
+      sendBtn.disabled = false;
+    }, 700 + Math.random()*600);
+  }
+
+  sendBtn.addEventListener('click', transmit);
+  txInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') transmit(); });
+
+  // ---- Archive expand ----
+  document.querySelectorAll('.log').forEach(log => {
+    log.addEventListener('click', () => {
+      const wasOpen = log.classList.contains('expanded');
+      document.querySelectorAll('.log').forEach(l => l.classList.remove('expanded'));
+      if (!wasOpen){
+        log.classList.add('expanded');
+        log.querySelector('.log-detail').textContent = log.dataset.detail;
+      }
+    });
+  });
+  // ---- The Wall ----
+  const noteInput = document.getElementById('noteInput');
+  const noteBtn = document.getElementById('noteBtn');
+  const wallGrid = document.getElementById('wallGrid');
+
+  function timeNow(){
+    const d = new Date();
+    return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+  }
+
+  function leaveNote(){
+    const val = noteInput.value.trim();
+    if (!val) return;
+    const note = document.createElement('div');
+    note.className = 'note';
+    const textNode = document.createTextNode(val);
+    note.appendChild(textNode);
+    const meta = document.createElement('span');
+    meta.className = 'note-meta';
+    meta.textContent = 'node · ' + timeNow();
+    note.appendChild(meta);
+    wallGrid.prepend(note);
+    noteInput.value = '';
+  }
+
+  noteBtn.addEventListener('click', leaveNote);
+  noteInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') leaveNote(); });
+</script>
+
+</body>
+</html>
